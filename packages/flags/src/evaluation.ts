@@ -18,8 +18,9 @@ export function evaluateFeatureFlag(
     return false;
   }
 
-  // Tier 1: Global Master Switch (Kill switch)
-  if (!flag.isEnabled) {
+  // Tier 1: Global Master Switch (Kill switch) and the expiry fence. An
+  // expired flag is off even when its switch was left enabled.
+  if (!flag.isEnabled || isExpired(flag.expiresAt)) {
     return false;
   }
 
@@ -43,6 +44,14 @@ export function evaluateFeatureFlag(
 
   // Tier 4: Default Fallback State
   return flag.defaultEnabled;
+}
+
+function isExpired(expiresAt: string | null | undefined): boolean {
+  if (expiresAt === null || expiresAt === undefined) {
+    return false;
+  }
+  const expiry = Date.parse(expiresAt);
+  return Number.isNaN(expiry) ? true : expiry <= Date.now();
 }
 
 function findHighestPriorityRule(

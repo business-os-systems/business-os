@@ -1,5 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { adminFlagsRouter } from "../admin-flags.js";
+import { platformFlagsRouter } from "./flags.js";
+import { platformSystemRouter } from "./system.js";
 import { tenantAdminRouter } from "./tenants.js";
 import { tenantPiiRouter } from "./tenant-pii.js";
 import { tenantLifecycleRouter } from "./lifecycle.js";
@@ -10,7 +11,8 @@ import { tenantLifecycleRouter } from "./lifecycle.js";
  */
 export const adminRouter = new OpenAPIHono();
 
-adminRouter.route("/", adminFlagsRouter);
+adminRouter.route("/", platformSystemRouter);
+adminRouter.route("/", platformFlagsRouter);
 adminRouter.route("/", tenantAdminRouter);
 adminRouter.route("/", tenantPiiRouter);
 adminRouter.route("/", tenantLifecycleRouter);

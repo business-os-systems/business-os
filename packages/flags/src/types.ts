@@ -3,6 +3,10 @@
  * (@suite/flags)
  */
 
+export const FLAG_ENVIRONMENTS = ["development", "staging", "production"] as const;
+
+export type FlagEnvironment = (typeof FLAG_ENVIRONMENTS)[number];
+
 export const RULE_TYPES = {
   ORGANIZATION: "ORGANIZATION",
   ENVIRONMENT: "ENVIRONMENT",
@@ -33,6 +37,8 @@ export interface FeatureFlagDefinition {
   defaultEnabled: boolean; // Default fallback
   version: number;
   metadata?: Record<string, unknown> | null;
+  /** ISO 8601 expiry; an expired flag always evaluates to false (OP-8). */
+  expiresAt?: string | null;
   rules?: FeatureFlagRuleDefinition[];
 }
 

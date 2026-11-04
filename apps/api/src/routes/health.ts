@@ -1,83 +1,11 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { prisma } from "@suite/db";
-import { redisHealthCheck } from "@suite/redis";
-import { performance } from "node:perf_hooks";
+import {
+  measureEventLoopLag,
+  probeDatabase,
+  probeRedis,
+} from "../services/admin/health.service.js";
 
 export const healthRouter = new OpenAPIHono();
-
-export const DEFAULT_PROBE_TIMEOUT_MS = 150;
-
-export interface ProbeResult {
-  readonly status: "connected" | "disconnected";
-  readonly latencyMs: number;
-  readonly error?: string;
-}
-
-export async function measureEventLoopLag(): Promise<number> {
-  const start = performance.now();
-  await new Promise((resolve) => setImmediate(resolve));
-  return Math.round((performance.now() - start) * 100) / 100;
-}
-
-export async function probeDatabase(timeoutMs = DEFAULT_PROBE_TIMEOUT_MS): Promise<ProbeResult> {
-  const start = performance.now();
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error(`Database probe timed out after ${timeoutMs}ms`)),
-        timeoutMs
-      );
-    });
-
-    await Promise.race([prisma.$queryRaw`SELECT 1`, timeoutPromise]);
-    const latencyMs = Math.round((performance.now() - start) * 100) / 100;
-    return { status: "connected", latencyMs };
-  } catch (err) {
-    const latencyMs = Math.round((performance.now() - start) * 100) / 100;
-    return {
-      status: "disconnected",
-      latencyMs,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-
-export async function probeRedis(timeoutMs = DEFAULT_PROBE_TIMEOUT_MS): Promise<ProbeResult> {
-  const start = performance.now();
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error(`Redis probe timed out after ${timeoutMs}ms`)),
-        timeoutMs
-      );
-    });
-
-    const result = await Promise.race([redisHealthCheck(), timeoutPromise]);
-    const latencyMs = Math.round((performance.now() - start) * 100) / 100;
-
-    if (result.status === "healthy") {
-      return { status: "connected", latencyMs: result.latencyMs };
-    }
-    return {
-      status: "disconnected",
-      latencyMs,
-      error: result.error,
-    };
-  } catch (err) {
-    const latencyMs = Math.round((performance.now() - start) * 100) / 100;
-    return {
-      status: "disconnected",
-      latencyMs,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
 
 const livenessResponseSchema = z.object({
   status: z.string().openapi({ example: "ok" }),
